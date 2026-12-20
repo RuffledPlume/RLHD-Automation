@@ -85,7 +85,37 @@ push_control() {
   return 1
 }
 
-# Commands that fetch and run a generated resolve script from the control repo.
+# Remote URL for the current entry ("" for origin)
+spec_url() {
+  if [ -n "$S_URL" ]; then
+    printf '%s' "$S_URL"
+  elif [ "$S_REMOTE" = upstream ]; then
+    git remote get-url upstream
+  fi
+}
+
+# One-line command (bash: Linux, macOS, Git Bash) that downloads
+# scripts/resolve.sh from the control repo and runs it for the current entry.
 # Uses the GitHub CLI so it also works when the control repo is private.
-resolve_cmd_sh()  { echo "gh api repos/$CONTROL_REPO/contents/resolve/$1.sh -H \"Accept: application/vnd.github.raw\" > .git/resolve.sh && bash .git/resolve.sh"; }
-resolve_cmd_bat() { echo "gh api repos/$CONTROL_REPO/contents/resolve/$1.bat -H \"Accept: application/vnd.github.raw\" > .git\\resolve.bat && .git\\resolve.bat"; }
+# Needs: key ref S_REMOTE S_URL S_BRANCH
+resolve_cmd() {
+  local url
+  url=$(spec_url)
+  printf 'gh api "repos/%s/contents/scripts/resolve.sh?ref=%s" -H "Accept: application/vnd.github.raw" > .git/resolve.sh && KEY=%q REF=%q REMOTE=%q BRANCH=%q URL=%q CTRL_REPO=%q WF=%q WFREF=%q bash .git/resolve.sh' \
+    "$CONTROL_REPO" "$CONTROL_BRANCH" "$key" "$ref" "$S_REMOTE" "$S_BRANCH" "$url" "$CONTROL_REPO" "$WF" "$CONTROL_BRANCH"
+}
+
+# Same for Windows (cmd or PowerShell). Two lines, run one after the other:
+# Windows PowerShell 5.1 has no "&&", so they cannot be joined. Values are
+# double-quoted because that is the one quote style both shells understand.
+resolve_cmd_win() {
+  local url
+  url=$(spec_url)
+  printf 'gh api "repos/%s/contents/scripts/resolve.ps1?ref=%s" -H "Accept: application/vnd.github.raw" > .git\\resolve.ps1\n' \
+    "$CONTROL_REPO" "$CONTROL_BRANCH"
+  printf 'powershell -NoProfile -ExecutionPolicy Bypass -File .git\\resolve.ps1 -Key "%s" -Ref "%s" -Remote "%s" -Branch "%s"' \
+    "$key" "$ref" "$S_REMOTE" "$S_BRANCH"
+  [ -n "$url" ] && printf ' -Url "%s"' "$url"
+  printf ' -CtrlRepo "%s" -WorkflowFile "%s" -WorkflowBranch "%s"\n' \
+    "$CONTROL_REPO" "$WF" "$CONTROL_BRANCH"
+}
