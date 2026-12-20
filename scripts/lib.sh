@@ -3,7 +3,7 @@
 #
 # Two repos are involved:
 #   control = the repo this workflow runs in ($GITHUB_REPOSITORY, checked out at
-#             $CONTROL_DIR): scripts, branches.txt, patches/, resolve/
+#             $CONTROL_DIR): scripts, branches.txt, patches/
 #   target  = $TARGET_REPO, checked out in the current directory: feature
 #             branches, $TARGET_BRANCH and conflicts/*. "origin" is the target.
 
@@ -105,17 +105,18 @@ resolve_cmd() {
     "$CONTROL_REPO" "$CONTROL_BRANCH" "$key" "$ref" "$S_REMOTE" "$S_BRANCH" "$url" "$CONTROL_REPO" "$WF" "$CONTROL_BRANCH"
 }
 
-# Same for Windows (cmd or PowerShell). Two lines, run one after the other:
-# Windows PowerShell 5.1 has no "&&", so they cannot be joined. Values are
-# double-quoted because that is the one quote style both shells understand.
+# Same for Windows. Two lines, run one after the other (works in cmd and in
+# PowerShell; they cannot be joined because Windows PowerShell 5.1 has no "&&").
+# The download is wrapped in "cmd /c" so the ">" redirect is done by cmd: a
+# PowerShell 5.1 redirect would re-encode the file as UTF-16, which cmd cannot
+# run. The header has no space so the argument needs no inner quotes.
+# The URL slot is "-" when there is none (an empty argument gets lost).
 resolve_cmd_win() {
   local url
   url=$(spec_url)
-  printf 'gh api "repos/%s/contents/scripts/resolve.ps1?ref=%s" -H "Accept: application/vnd.github.raw" > .git\\resolve.ps1\n' \
+  [ -n "$url" ] || url="-"
+  printf 'cmd /c "gh api repos/%s/contents/scripts/resolve.bat?ref=%s -H Accept:application/vnd.github.raw > .git\\resolve.bat"\n' \
     "$CONTROL_REPO" "$CONTROL_BRANCH"
-  printf 'powershell -NoProfile -ExecutionPolicy Bypass -File .git\\resolve.ps1 -Key "%s" -Ref "%s" -Remote "%s" -Branch "%s"' \
-    "$key" "$ref" "$S_REMOTE" "$S_BRANCH"
-  [ -n "$url" ] && printf ' -Url "%s"' "$url"
-  printf ' -CtrlRepo "%s" -WorkflowFile "%s" -WorkflowBranch "%s"\n' \
-    "$CONTROL_REPO" "$WF" "$CONTROL_BRANCH"
+  printf '.git\\resolve.bat "%s" "%s" "%s" "%s" "%s" "%s" "%s" "%s"\n' \
+    "$key" "$ref" "$S_REMOTE" "$S_BRANCH" "$url" "$CONTROL_REPO" "$WF" "$CONTROL_BRANCH"
 }

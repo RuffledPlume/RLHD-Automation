@@ -1,0 +1,4 @@
+# Shell scripts must stay LF, the batch file must stay CRLF. "-text" stops git
+# normalising resolve.bat to LF in the repo; the GitHub API serves blobs as stored.
+*.sh  text eol=lf
+*.bat -text

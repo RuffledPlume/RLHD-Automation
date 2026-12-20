@@ -55,6 +55,15 @@ while read -r line <&3; do
     continue
   fi
 
+  # Try rerere auto-resolution before publishing a conflict branch.
+  git rerere >/dev/null 2>&1 || true
+  if ! git diff --name-only --diff-filter=U | grep -q .; then
+    git add -A
+    git commit -q --no-edit
+    echo "Auto-resolved conflict for $spec using rerere"
+    continue
+  fi
+
   if [ -f "$CONTROL_DIR/patches/$key.patch" ]; then
     warn "Patch for $spec is stale"
   else
@@ -65,7 +74,7 @@ while read -r line <&3; do
   git merge --abort || true
   git reset -q --hard
   publish_conflict
-  make_resolve_scripts
+  announce_conflict
   mark_failed "$spec"
 done 3< "$CONTROL_DIR/branches.txt"
 

@@ -42,6 +42,10 @@ function Test-Git {        # run git quietly, return $true on success
 }
 
 try {
+  # Enable rerere so repeated conflict resolutions can be reused automatically.
+  & git config rerere.enabled true 2>&1 | Out-Null
+  & git config rerere.autoupdate true 2>&1 | Out-Null
+
   if (-not (Test-Git rev-parse -q --verify MERGE_HEAD)) {
     if (Test-Git rev-parse -q --verify "refs/heads/fix/$Key") {
       Write-Host "fix/$Key already exists, continuing on it"
@@ -54,20 +58,38 @@ try {
       }
       Invoke-Git checkout -b "fix/$Key" "origin/conflicts/$Key"
       & git merge --no-ff $Ref        # conflicts are expected here
-      if ($MergeTool) { & git -c mergetool.keepBackup=false mergetool }
+      # Pick up any rerere auto-resolutions before falling back to manual tools.
+      & git rerere 2>&1 | Out-Null
+      $remaining = @(& git diff --name-only --diff-filter=U | Where-Object { $_ })
+      if ($MergeTool -and $remaining.Count -gt 0) { & git -c mergetool.keepBackup=false mergetool }
     }
   }
 
   if (Test-Git rev-parse -q --verify MERGE_HEAD) {
-    Write-Host ''
-    Write-Host 'Conflicted files:'
-    & git diff --name-only --diff-filter=U
-    Write-Host ''
-    Read-Host 'Resolve them (mergetool, IDE or editor), save, then press Enter' | Out-Null
+    # Pick up any rerere auto-resolutions.
+    & git rerere 2>&1 | Out-Null
 
-    & git grep -nE '^(<<<<<<<|>>>>>>>) ' -- .
-    if ($LASTEXITCODE -eq 0) {
-      throw 'Conflict markers remain. Fix them and run the command again.'
+    $conflicts = @(& git diff --name-only --diff-filter=U | Where-Object { $_ })
+    if ($conflicts.Count -eq 0) {
+      Write-Host 'No unresolved conflicts remain; continuing merge.'
+    } else {
+      Write-Host ''
+      Write-Host 'Conflicted files:'
+      $conflicts | ForEach-Object { Write-Host $_ }
+      Write-Host ''
+      Read-Host 'Resolve them (mergetool, IDE or editor), save, then press Enter' | Out-Null
+
+      # Pick up resolutions made while paused (including rerere recordings).
+      & git rerere 2>&1 | Out-Null
+      & git grep -nE '^(<<<<<<<|>>>>>>>) ' -- .
+      if ($LASTEXITCODE -eq 0) {
+        throw 'Conflict markers remain. Fix them and run the command again.'
+      }
+      $conflicts = @(& git diff --name-only --diff-filter=U | Where-Object { $_ })
+      if ($conflicts.Count -gt 0) {
+        $conflicts | ForEach-Object { Write-Host $_ }
+        throw 'Unresolved conflicts remain. Fix them and run the command again.'
+      }
     }
     Invoke-Git add -u
     & git -c core.editor=true merge --continue

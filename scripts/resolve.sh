@@ -1,4 +1,26 @@
+#!/usr/bin/env bash
+# Resolve a conflict published by the "Rebuild feature-dev" workflow.
+# Not meant to be run directly: the workflow prints the full command, which
+# downloads this file and sets the variables below.
+#
+#   KEY        conflicts/<KEY> branch to work from
+#   REF        ref to merge, e.g. origin/OIT or x-owner__repo/branch
+#   REMOTE     remote that REF lives on (origin for your own fork)
+#   BRANCH     branch name on that remote
+#   URL        git URL for REMOTE if it is not origin (may be empty)
+#   CTRL_REPO  owner/repo of the control repo, for triggering the workflow
+#   WF, WFREF  workflow file and branch to trigger
+#
+# Optional: MERGETOOL=1 launches `git mergetool` after the merge.
 set -euo pipefail
+
+: "${KEY:?run the command printed by the workflow}" "${REF:?}" "${REMOTE:?}" "${BRANCH:?}"
+: "${CTRL_REPO:?}" "${WF:?}" "${WFREF:?}"
+URL="${URL-}"
+
+# Enable rerere so repeated conflict resolutions can be reused automatically.
+git config rerere.enabled true >/dev/null 2>&1 || true
+git config rerere.autoupdate true >/dev/null 2>&1 || true
 
 if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
   if git rev-parse -q --verify "refs/heads/fix/$KEY" >/dev/null; then
@@ -12,21 +34,39 @@ if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
     fi
     git checkout -b "fix/$KEY" "origin/conflicts/$KEY"
     git merge --no-ff "$REF" || true
-    if [ "${MERGETOOL:-0}" = 1 ]; then
+    # Pick up any rerere auto-resolutions before falling back to manual tools.
+    git rerere >/dev/null 2>&1 || true
+    if [ "${MERGETOOL:-0}" = 1 ] && git diff --name-only --diff-filter=U | grep -q .; then
       git -c mergetool.keepBackup=false mergetool || true
     fi
   fi
 fi
 
 if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
-  echo
-  echo "Conflicted files:"
-  git diff --name-only --diff-filter=U
-  echo
-  read -r -p "Resolve them (mergetool, IDE or editor), save, then press Enter... " _
-  if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ; then
-    echo "Conflict markers remain. Fix them and run this script again." >&2
-    exit 1
+  # Pick up any rerere auto-resolutions.
+  git rerere >/dev/null 2>&1 || true
+
+  conflicts=$(git diff --name-only --diff-filter=U)
+  if [ -z "$conflicts" ]; then
+    echo "No unresolved conflicts remain; continuing merge."
+  else
+    echo
+    echo "Conflicted files:"
+    echo "$conflicts"
+    echo
+    read -r -p "Resolve them (mergetool, IDE or editor), save, then press Enter... " _
+    # Pick up resolutions made while paused (including rerere recordings).
+    git rerere >/dev/null 2>&1 || true
+    if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ; then
+      echo "Conflict markers remain. Fix them and run the command again." >&2
+      exit 1
+    fi
+    conflicts=$(git diff --name-only --diff-filter=U)
+    if [ -n "$conflicts" ]; then
+      echo "Unresolved conflicts remain. Fix them and run the command again." >&2
+      echo "$conflicts" >&2
+      exit 1
+    fi
   fi
   git add -u
   GIT_EDITOR=true git merge --continue

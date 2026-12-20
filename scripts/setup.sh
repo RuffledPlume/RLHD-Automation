@@ -14,6 +14,15 @@ mkdir -p "$OUT/resolve"
 git config --global user.name  "dev-bot"
 git config --global user.email "dev-bot@users.noreply.github.com"
 
+# Enable rerere so repeated conflict resolutions can be reused automatically.
+git config rerere.enabled true
+git config rerere.autoupdate true
+if [ -d "$CONTROL_DIR/rr-cache" ]; then
+  mkdir -p .git/rr-cache
+  cp -a "$CONTROL_DIR/rr-cache/." .git/rr-cache/
+  echo "Restored rr-cache from control repo"
+fi
+
 git remote add upstream "${UPSTREAM_URL:-https://github.com/$UPSTREAM_REPO.git}"
 git fetch upstream
 git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'

@@ -8,6 +8,7 @@ on:
     paths:
       - 'branches.txt'
       - 'patches/**'
+      - 'rr-cache/**'
       - 'scripts/**'
 
 permissions:
@@ -29,7 +30,7 @@ jobs:
       run:
         working-directory: target   # git commands run inside the fork checkout
     steps:
-      # This repo: scripts, branches.txt, patches/, resolve/. Always the newest tip,
+      # This repo: scripts, branches.txt, patches/. Always the newest tip,
       # not the SHA that triggered a queued run. Pushes use the default token.
       - name: Checkout control repo
         uses: actions/checkout@v4
@@ -56,13 +57,10 @@ jobs:
         run: bash "$SCRIPTS/harvest.sh"
 
       # Reset TARGET_BRANCH to upstream, merge branches.txt in order,
-      # apply saved patches, publish new conflicts for resolving
+      # apply saved patches; new conflicts are pushed to conflicts/* and the
+      # exact resolve command is printed in the log and job summary
       - name: Rebuild target branch
         run: bash "$SCRIPTS/build.sh"
-
-      # Commit the generated resolve/*.sh and *.bat helpers to this repo
-      - name: Publish resolve scripts
-        run: bash "$SCRIPTS/publish-resolve.sh"
 
       # Fail the run (so you get notified) if anything was skipped
       - name: Report

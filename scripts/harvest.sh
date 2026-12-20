@@ -54,7 +54,15 @@ for cref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin/c
   echo "Created patches/$key.patch"
 done
 
-[ -z "$harvested" ] && exit 0
+# Persist newly recorded rerere resolutions back to the control repo so the
+# workflow can auto-resolve the same conflicts on later runs.
+if [ -d .git/rr-cache ]; then
+  rm -rf "$CONTROL_DIR/rr-cache"
+  cp -a .git/rr-cache "$CONTROL_DIR/rr-cache"
+  git -C "$CONTROL_DIR" add -A rr-cache
+fi
+
+[ -z "$harvested" ] && { git -C "$CONTROL_DIR" diff --cached --quiet || git -C "$CONTROL_DIR" commit -q -m "Update rerere cache [skip ci]"; exit 0; }
 
 git -C "$CONTROL_DIR" add patches
 git -C "$CONTROL_DIR" commit -q -m "Add resolution patches:$harvested [skip ci]"
