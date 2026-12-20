@@ -1,0 +1,69 @@
+name: Rebuild feature-dev
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'branches.txt'
+      - 'patches/**'
+      - 'scripts/**'
+
+permissions:
+  contents: write
+
+concurrency: rebuild-feature-dev
+
+env:
+  TARGET_REPO: RuffledPlume/RLHD   # your fork: feature branches, feature-dev, conflicts/*
+  UPSTREAM_REPO: 117HD/RLHD        # repo the fork tracks
+  TARGET_BRANCH: feature-dev       # generated integration branch (in TARGET_REPO)
+  CONTROL_BRANCH: main             # default branch of THIS repo
+  CONTROL_DIR: ${{ github.workspace }}/control
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: target   # git commands run inside the fork checkout
+    steps:
+      # This repo: scripts, branches.txt, patches/, resolve/. Always the newest tip,
+      # not the SHA that triggered a queued run. Pushes use the default token.
+      - name: Checkout control repo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CONTROL_BRANCH }}
+          path: control
+          fetch-depth: 0
+
+      # The fork. TARGET_PAT needs Contents (and Workflows) read/write on it.
+      - name: Checkout target repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.TARGET_REPO }}
+          token: ${{ secrets.TARGET_PAT }}
+          path: target
+          fetch-depth: 0
+
+      # Remotes, fetch, and a private copy of scripts/ for the later steps
+      - name: Setup
+        run: bash "$CONTROL_DIR/scripts/setup.sh"
+
+      # conflicts/* branches you resolved become patches/<key>.patch
+      - name: Harvest resolved conflicts
+        run: bash "$SCRIPTS/harvest.sh"
+
+      # Reset TARGET_BRANCH to upstream, merge branches.txt in order,
+      # apply saved patches, publish new conflicts for resolving
+      - name: Rebuild target branch
+        run: bash "$SCRIPTS/build.sh"
+
+      # Commit the generated resolve/*.sh and *.bat helpers to this repo
+      - name: Publish resolve scripts
+        run: bash "$SCRIPTS/publish-resolve.sh"
+
+      # Fail the run (so you get notified) if anything was skipped
+      - name: Report
+        run: bash "$SCRIPTS/report.sh"
