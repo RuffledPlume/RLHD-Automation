@@ -72,3 +72,8 @@ jobs:
       # Fail the run (so you get notified) if anything was skipped
       - name: Report
         run: bash "$SCRIPTS/report.sh"
+
+      # On a fully successful build, publish a machine-readable branch list
+      - name: Update watched branches
+        if: success()
+        run: bash "$SCRIPTS/watch-branches.sh"

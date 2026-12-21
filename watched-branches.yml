@@ -1,0 +1,15 @@
+# Generated from branches.txt
+target_repo: RuffledPlume/RLHD
+upstream_repo: 117HD/RLHD
+stable_branch: feature-dev
+staging_branch: feature-dev-staging
+branches:
+  - spec: "RuffledPlume/RLHD:OIT"
+    repo: "RuffledPlume/RLHD"
+    branch: "OIT"
+  - spec: "RuffledPlume/RLHD:EnviormentExpressions"
+    repo: "RuffledPlume/RLHD"
+    branch: "EnviormentExpressions"
+  - spec: "RuffledPlume/RLHD:DitherGeomNearPlane"
+    repo: "RuffledPlume/RLHD"
+    branch: "DitherGeomNearPlane"
