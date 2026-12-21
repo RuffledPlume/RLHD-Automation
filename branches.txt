@@ -4,3 +4,5 @@ RuffledPlume/RLHD:OIT
 RuffledPlume/RLHD:EnviormentExpressions
 
 RuffledPlume/RLHD:PositionalShadows3.0
+
+RuffledPlume/RLHD:ExpressionParserAllocations
