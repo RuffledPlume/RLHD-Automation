@@ -15,7 +15,7 @@ index 5d2c37f9c..aee7e8125 100644
  	public static int MAX_IMAGE_UNITS;
  	public static int IMAGE_UNIT_COUNT = 0;
 diff --git a/src/main/java/rs117/hd/renderer/zone/PositionalShadowRenderer.java b/src/main/java/rs117/hd/renderer/zone/PositionalShadowRenderer.java
-index bda7ca0e2..cc477af0c 100644
+index b7ee720cb..3c0911fb5 100644
 --- a/src/main/java/rs117/hd/renderer/zone/PositionalShadowRenderer.java
 +++ b/src/main/java/rs117/hd/renderer/zone/PositionalShadowRenderer.java
 @@ -72,7 +72,7 @@ import static org.lwjgl.opengl.GL43C.glPopDebugGroup;
@@ -92,22 +92,25 @@ index 24c7633cb..b35ed25c6 100644
  
  	void renderOpaqueLevel(CommandBuffer cmd, int level) {
 diff --git a/src/main/java/rs117/hd/renderer/zone/ZoneRenderer.java b/src/main/java/rs117/hd/renderer/zone/ZoneRenderer.java
-index 9e36a60a4..0c90e56d4 100644
+index 54f2552f2..8b3febeb6 100644
 --- a/src/main/java/rs117/hd/renderer/zone/ZoneRenderer.java
 +++ b/src/main/java/rs117/hd/renderer/zone/ZoneRenderer.java
-@@ -43,11 +43,8 @@ import rs117.hd.HdPluginConfig;
- import rs117.hd.config.ColorFilter;
- import rs117.hd.config.DynamicLights;
- import rs117.hd.config.ShadowMode;
+@@ -169,14 +169,10 @@ public class ZoneRenderer implements Renderer {
+ 	private SceneShaderProgram.Water waterProgram;
+ 
+ 	@Inject
 -<<<<<<< HEAD
- import rs117.hd.config.SsaoMode;
+ 	private SceneShaderProgram.Opaque sceneOpaqueProgram;
+ 
+ 	@Inject
+-	private ShadowShaderProgram.Fast fastShadowProgram;
 -=======
- import rs117.hd.opengl.shader.DepthShaderProgram;
+ 	ShadowShaderProgram.Fast fastShadowProgram;
 ->>>>>>> origin/PositionalShadows3.0
- import rs117.hd.opengl.shader.SceneShaderProgram;
- import rs117.hd.opengl.shader.ShaderException;
- import rs117.hd.opengl.shader.ShaderIncludes;
-@@ -209,12 +206,9 @@ public class ZoneRenderer implements Renderer {
+ 
+ 	@Inject
+ 	private ShadowShaderProgram.Detailed detailedShadowProgram;
+@@ -206,12 +202,9 @@ public class ZoneRenderer implements Renderer {
  	public final CommandBuffer detailedDirectionalCmd = new CommandBuffer("DetailedDirectional");
  	public final CommandBuffer terrainShadowCmd = new CommandBuffer("TerrainShadow");
  
@@ -120,7 +123,7 @@ index 9e36a60a4..0c90e56d4 100644
  	public GLBuffer indirectDrawCmds;
  	public static GpuIntBuffer indirectDrawCmdsStaging;
  
-@@ -1500,12 +1494,10 @@ public class ZoneRenderer implements Renderer {
+@@ -1495,12 +1488,10 @@ public class ZoneRenderer implements Renderer {
  					ctx.drawAll(VAO_PLAYER, ctx.vaoSceneCmd);
  					ctx.vaoSceneCmd.ColorMask(true, true, true, true);
  
@@ -135,7 +138,7 @@ index 9e36a60a4..0c90e56d4 100644
  
  					for (int zx = 0; zx < ctx.sizeX; ++zx)
  						for (int zz = 0; zz < ctx.sizeZ; ++zz)
-@@ -1594,16 +1586,12 @@ public class ZoneRenderer implements Renderer {
+@@ -1589,16 +1580,12 @@ public class ZoneRenderer implements Renderer {
  
  			frameTimer.begin(Timer.DRAW_SUBMIT);
  			if (shouldRenderScene) {
@@ -143,7 +146,7 @@ index 9e36a60a4..0c90e56d4 100644
 -=======
  				shadowRenderer.renderShadows(renderState);
  
- 				// TODO: This is needed due to PositionalShadowRenderer reusing the Directional Shadow Shader
+ 				// Restore the directional projection after positional shadows set per-face projections.
  				plugin.uboGlobal.lightProjectionMatrix.set(directionalCamera.getViewProjMatrix());
  				plugin.uboGlobal.upload();
  
