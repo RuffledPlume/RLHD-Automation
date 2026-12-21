@@ -3,4 +3,4 @@ RuffledPlume/RLHD:OIT
 
 RuffledPlume/RLHD:EnviormentExpressions
 
-RuffledPlume/RLHD:DitherGeomNearPlane
+RuffledPlume/RLHD:PositionalShadows3.0
