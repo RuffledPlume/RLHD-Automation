@@ -109,14 +109,48 @@ try {
 
   Invoke-Git push origin "HEAD:conflicts/$Key"
 
+  function Remove-LocalFix {
+    $cur = (& git branch --show-current 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $cur -eq "fix/$Key") {
+      & git checkout -q --detach HEAD 2>$null | Out-Null
+    }
+    & git show-ref --verify --quiet "refs/heads/fix/$Key" 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+      & git branch -D "fix/$Key" 2>$null | Out-Null
+      if ($LASTEXITCODE -eq 0) { Write-Host "Deleted local fix/$Key" }
+    }
+    & git fetch -p origin 2>$null | Out-Null
+  }
+
   $triggered = $false
   if (Get-Command gh -ErrorAction SilentlyContinue) {
+    $prevRun = (& gh run list --workflow $WorkflowFile --repo $CtrlRepo --branch $WorkflowBranch --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>$null)
     & gh workflow run $WorkflowFile --repo $CtrlRepo --ref $WorkflowBranch
     $triggered = ($LASTEXITCODE -eq 0)
+    if ($triggered) {
+      Write-Host 'Workflow triggered.'
+      $runId = ''
+      for ($i = 0; $i -lt 15; $i++) {
+        Start-Sleep -Seconds 2
+        $runId = (& gh run list --workflow $WorkflowFile --repo $CtrlRepo --branch $WorkflowBranch --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>$null)
+        if ($runId -and $runId -ne $prevRun) { break }
+        $runId = ''
+      }
+      if ($runId) {
+        Write-Host "Waiting for workflow run $runId..."
+        & gh run watch $runId --repo $CtrlRepo --exit-status
+        if ($LASTEXITCODE -eq 0) {
+          Write-Host 'Workflow succeeded.'
+          Remove-LocalFix
+        } else {
+          throw "Workflow failed. Leaving local fix/$Key in place. Inspect: gh run view $runId --repo $CtrlRepo --log-failed"
+        }
+      } else {
+        Write-Host "Could not determine workflow run ID; leaving local fix/$Key in place."
+      }
+    }
   }
-  if ($triggered) {
-    Write-Host 'Workflow triggered.'
-  } else {
+  if (-not $triggered) {
     Write-Host "Pushed. Now run the '$WorkflowFile' workflow on $CtrlRepo from its Actions tab."
   }
 } catch {

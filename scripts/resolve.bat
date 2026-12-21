@@ -88,13 +88,50 @@ git commit --no-edit || goto fail
 :push
 git push origin HEAD:conflicts/%KEY% || goto fail
 where gh >nul 2>nul || goto manual
+set "PREV_RUN="
+for /f "delims=" %%I in ('gh run list --workflow %WF% --repo %CTRL_REPO% --branch %WFREF% --event workflow_dispatch --limit 1 --json databaseId --jq ".[0].databaseId // empty" 2^>nul') do set "PREV_RUN=%%I"
 gh workflow run %WF% --repo %CTRL_REPO% --ref %WFREF% || goto manual
 echo Workflow triggered.
+set "RUN_ID="
+set "WATCH_TRIES=0"
+
+:watchpoll
+timeout /t 2 /nobreak >nul
+for /f "delims=" %%I in ('gh run list --workflow %WF% --repo %CTRL_REPO% --branch %WFREF% --event workflow_dispatch --limit 1 --json databaseId --jq ".[0].databaseId // empty" 2^>nul') do set "RUN_ID=%%I"
+if not "%RUN_ID%"=="" if not "%RUN_ID%"=="%PREV_RUN%" goto watchrun
+set "RUN_ID="
+set /a WATCH_TRIES+=1
+if %WATCH_TRIES% GEQ 15 goto manualwatch
+goto watchpoll
+
+:watchrun
+echo Waiting for workflow run %RUN_ID%...
+gh run watch %RUN_ID% --repo %CTRL_REPO% --exit-status || goto watchfail
+echo Workflow succeeded.
+call :cleanup
 exit /b 0
 
-:manual
-echo Pushed. Now run the %WF% workflow on %CTRL_REPO% from its Actions tab.
+:manualwatch
+echo Could not determine workflow run ID; leaving local fix/%KEY% in place.
 exit /b 0
+
+:watchfail
+echo Workflow failed. Leaving local fix/%KEY% in place.
+echo Inspect: gh run view %RUN_ID% --repo %CTRL_REPO% --log-failed
+exit /b 1
+
+:manual
+echo Pushed. Now run the %WF% workflow on %CTRL_REPO from its Actions tab.
+exit /b 0
+
+:cleanup
+for /f "delims=" %%B in ('git branch --show-current 2^>nul') do set "CUR_BRANCH=%%B"
+if "%CUR_BRANCH%"=="fix/%KEY%" git checkout -q --detach HEAD >nul 2>nul
+git show-ref --verify --quiet refs/heads/fix/%KEY% >nul 2>nul && (
+  git branch -D fix/%KEY% >nul 2>nul && echo Deleted local fix/%KEY%
+)
+git fetch -p origin >nul 2>nul
+goto :eof
 
 :markers
 echo Conflict markers remain. Fix them and run the command again.

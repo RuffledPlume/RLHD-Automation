@@ -1,4 +1,4 @@
-name: Rebuild feature-dev
+name: Rebuild staging branch
 
 on:
   schedule:
@@ -19,9 +19,10 @@ permissions:
 concurrency: rebuild-feature-dev
 
 env:
-  TARGET_REPO: RuffledPlume/RLHD   # your fork: feature branches, feature-dev, conflicts/*
+  TARGET_REPO: RuffledPlume/RLHD   # your fork: feature branches, staging, conflicts/*
   UPSTREAM_REPO: 117HD/RLHD        # repo the fork tracks
-  TARGET_BRANCH: feature-dev       # generated integration branch (in TARGET_REPO)
+  STABLE_BRANCH: feature-dev       # user-facing branch (manually rebased onto staging)
+  STAGING_BRANCH: feature-dev-staging # generated integration branch (in TARGET_REPO)
   CONTROL_BRANCH: main             # default branch of THIS repo
   CONTROL_DIR: ${{ github.workspace }}/control
 
@@ -58,11 +59,15 @@ jobs:
       - name: Harvest resolved conflicts
         run: bash "$SCRIPTS/harvest.sh"
 
-      # Reset TARGET_BRANCH to upstream, merge branches.txt in order,
+      # Reset STAGING_BRANCH to upstream, merge branches.txt in order,
       # apply saved patches; new conflicts are pushed to conflicts/* and the
       # exact resolve command is printed in the log and job summary
-      - name: Rebuild target branch
+      - name: Rebuild staging branch
         run: bash "$SCRIPTS/build.sh"
+
+      # Update control-repo README with branch/PR/status info
+      - name: Update README
+        run: bash "$SCRIPTS/readme.sh"
 
       # Fail the run (so you get notified) if anything was skipped
       - name: Report

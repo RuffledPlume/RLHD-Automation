@@ -11,7 +11,10 @@
 : "${TARGET_REPO:?TARGET_REPO not set}"
 CONTROL_REPO="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY not set}"
 CONTROL_BRANCH="${CONTROL_BRANCH:-main}"
-TARGET_BRANCH="${TARGET_BRANCH:-feature-dev}"
+STABLE_BRANCH="${STABLE_BRANCH:-feature-dev}"
+STAGING_BRANCH="${STAGING_BRANCH:-${TARGET_BRANCH:-feature-dev-staging}}"
+# Backward compat for older workflows/scripts.
+TARGET_BRANCH="$STAGING_BRANCH"
 
 # Workflow file name (e.g. feature-merge.yml), used in "run the workflow" hints
 WF="${GITHUB_WORKFLOW_REF:-}"

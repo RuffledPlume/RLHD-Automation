@@ -14,7 +14,7 @@ resolve_help() {
   fi
 
   cat <<MSG
-Conflict merging $spec into $TARGET_BRANCH.
+Conflict merging $spec into $STAGING_BRANCH (staging for $STABLE_BRANCH).
 
 Option 1, script (run from the repo root; it fetches, merges, waits for you,
 pushes, and triggers the workflow).
@@ -35,6 +35,9 @@ $fetchlines
 
 Then run the workflow (or use the Actions tab of $CONTROL_REPO):
   gh workflow run $WF --repo $CONTROL_REPO --ref $CONTROL_BRANCH
+
+After the workflow succeeds, $STABLE_BRANCH is updated manually by rebasing it
+onto $STAGING_BRANCH once conflicts are resolved.
 MSG
 }
 

@@ -90,9 +90,45 @@ fi
 
 git push origin "HEAD:conflicts/$KEY"
 
+cleanup_local() {
+  local cur
+  cur=$(git branch --show-current 2>/dev/null || true)
+  if [ "$cur" = "fix/$KEY" ]; then
+    git checkout -q --detach HEAD 2>/dev/null || true
+  fi
+  if git show-ref --verify --quiet "refs/heads/fix/$KEY"; then
+    git branch -D "fix/$KEY" >/dev/null 2>&1 && echo "Deleted local fix/$KEY" || true
+  fi
+  git fetch -p origin >/dev/null 2>&1 || true
+}
+
 if command -v gh >/dev/null 2>&1; then
-  gh workflow run "$WF" --repo "$CTRL_REPO" --ref "$WFREF" && echo "Workflow triggered." \
-    || echo "Pushed. Now run the '$WF' workflow on $CTRL_REPO from its Actions tab."
+  prev_run=$(gh run list --workflow "$WF" --repo "$CTRL_REPO" --branch "$WFREF" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
+  if gh workflow run "$WF" --repo "$CTRL_REPO" --ref "$WFREF"; then
+    echo "Workflow triggered."
+    run_id=""
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+      sleep 2
+      run_id=$(gh run list --workflow "$WF" --repo "$CTRL_REPO" --branch "$WFREF" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
+      [ -n "$run_id" ] && [ "$run_id" != "$prev_run" ] && break
+      run_id=""
+    done
+    if [ -n "$run_id" ]; then
+      echo "Waiting for workflow run $run_id..."
+      if gh run watch "$run_id" --repo "$CTRL_REPO" --exit-status; then
+        echo "Workflow succeeded."
+        cleanup_local
+      else
+        echo "Workflow failed. Leaving local fix/$KEY in place." >&2
+        echo "Inspect: gh run view $run_id --repo $CTRL_REPO --log-failed" >&2
+        exit 1
+      fi
+    else
+      echo "Could not determine workflow run ID; leaving local fix/$KEY in place."
+    fi
+  else
+    echo "Pushed. Now run the '$WF' workflow on $CTRL_REPO from its Actions tab."
+  fi
 else
   echo "Pushed. Now run the '$WF' workflow on $CTRL_REPO from its Actions tab."
 fi

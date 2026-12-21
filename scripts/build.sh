@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reset TARGET_BRANCH to the upstream default branch and merge every entry of
+# Reset STAGING_BRANCH to the upstream default branch and merge every entry of
 # branches.txt in order. Conflicts are resolved from patches/ when possible,
 # otherwise published to conflicts/<key> for you to resolve.
 # Skipped entries are listed in $OUT/failed.txt (see report.sh).
@@ -9,8 +9,8 @@ source "$(dirname "$0")/conflict.sh"
 
 git remote set-head upstream --auto
 basebranch=$(git symbolic-ref --short refs/remotes/upstream/HEAD)
-echo "Building from $basebranch"
-git checkout -q -B "$TARGET_BRANCH" "$basebranch"
+echo "Building from $basebranch onto $STAGING_BRANCH (stable: $STABLE_BRANCH)"
+git checkout -q -B "$STAGING_BRANCH" "$basebranch"
 
 : > "$OUT/failed.txt"
 mark_failed() { echo "$1" >> "$OUT/failed.txt"; }
@@ -78,4 +78,4 @@ while read -r line <&3; do
   mark_failed "$spec"
 done 3< "$CONTROL_DIR/branches.txt"
 
-git push --force origin "$TARGET_BRANCH"
+git push --force origin "$STAGING_BRANCH"
