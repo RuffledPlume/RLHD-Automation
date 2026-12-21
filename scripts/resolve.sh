@@ -26,6 +26,11 @@ if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
   if git rev-parse -q --verify "refs/heads/fix/$KEY" >/dev/null; then
     echo "fix/$KEY already exists, continuing on it"
     git checkout "fix/$KEY"
+    if ! git rev-parse -q --verify MERGE_HEAD >/dev/null && ! git merge-base --is-ancestor "$REF" HEAD >/dev/null 2>&1; then
+      echo "fix/$KEY exists but $REF is not merged and no merge is in progress." >&2
+      echo "Delete the branch and run again: git branch -D fix/$KEY" >&2
+      exit 1
+    fi
   else
     if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
       echo "Working tree has local changes. Commit or stash them before running this script." >&2

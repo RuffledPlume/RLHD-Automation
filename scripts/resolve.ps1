@@ -50,6 +50,9 @@ try {
     if (Test-Git rev-parse -q --verify "refs/heads/fix/$Key") {
       Write-Host "fix/$Key already exists, continuing on it"
       Invoke-Git checkout "fix/$Key"
+      if (-not (Test-Git rev-parse -q --verify MERGE_HEAD) -and -not (Test-Git merge-base --is-ancestor $Ref HEAD)) {
+        throw "fix/$Key exists but $Ref is not merged and no merge is in progress. Delete the branch and run again: git branch -D fix/$Key"
+      }
     } else {
       $dirty = (& git status --porcelain --untracked-files=no)
       if ($LASTEXITCODE -eq 0 -and $dirty) {

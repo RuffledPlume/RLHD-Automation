@@ -57,6 +57,11 @@ goto resolve
 :existing
 echo fix/%KEY% already exists, continuing on it
 git checkout fix/%KEY% || goto fail
+git rev-parse -q --verify MERGE_HEAD >nul 2>nul && goto resolve
+git merge-base --is-ancestor %REF% HEAD >nul 2>nul && goto resolve
+echo fix/%KEY% exists but %REF% is not merged and no merge is in progress.
+echo Delete the branch and run again: git branch -D fix/%KEY%
+exit /b 1
 
 :resolve
 git rev-parse -q --verify MERGE_HEAD >nul 2>nul || goto push
