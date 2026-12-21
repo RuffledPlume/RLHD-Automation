@@ -1,0 +1,154 @@
+diff --git a/src/main/java/rs117/hd/HdPlugin.java b/src/main/java/rs117/hd/HdPlugin.java
+index 5d2c37f9c..aee7e8125 100644
+--- a/src/main/java/rs117/hd/HdPlugin.java
++++ b/src/main/java/rs117/hd/HdPlugin.java
+@@ -185,11 +185,8 @@ public class HdPlugin extends Plugin {
+ 	public static final int TEXTURE_UNIT_TILED_LIGHTING_MAP = GL_TEXTURE0 + TEXTURE_UNIT_COUNT++;
+ 	public static final int TEXTURE_UNIT_SCENE_DEPTH = GL_TEXTURE0 + TEXTURE_UNIT_COUNT++;
+ 	public static final int TEXTURE_UNIT_NEBULA_MAP = GL_TEXTURE0 + TEXTURE_UNIT_COUNT++;
+-<<<<<<< HEAD
+ 	public static final int TEXTURE_UNIT_SSAO = GL_TEXTURE0 + TEXTURE_UNIT_COUNT++;
+-=======
+ 	public static final int TEXTURE_UNIT_POSITIONAL_SHADOW_MAP = GL_TEXTURE0 + TEXTURE_UNIT_COUNT++;
+->>>>>>> origin/PositionalShadows3.0
+ 
+ 	public static int MAX_IMAGE_UNITS;
+ 	public static int IMAGE_UNIT_COUNT = 0;
+diff --git a/src/main/java/rs117/hd/renderer/zone/PositionalShadowRenderer.java b/src/main/java/rs117/hd/renderer/zone/PositionalShadowRenderer.java
+index bda7ca0e2..cc477af0c 100644
+--- a/src/main/java/rs117/hd/renderer/zone/PositionalShadowRenderer.java
++++ b/src/main/java/rs117/hd/renderer/zone/PositionalShadowRenderer.java
+@@ -72,7 +72,7 @@ import static org.lwjgl.opengl.GL43C.glPopDebugGroup;
+ import static org.lwjgl.opengl.GL43C.glPushDebugGroup;
+ import static rs117.hd.HdPlugin.TEXTURE_UNIT_POSITIONAL_SHADOW_MAP;
+ import static rs117.hd.HdPlugin.TEXTURE_UNIT_UI;
+-import static rs117.hd.HdPlugin.checkGLErrors;
++import static rs117.hd.opengl.Utils.checkGLErrors;
+ import static rs117.hd.opengl.uniforms.UBOLights.MAX_LIGHTS;
+ import static rs117.hd.utils.Mat4.mul;
+ import static rs117.hd.utils.MathUtils.*;
+diff --git a/src/main/java/rs117/hd/renderer/zone/WorldViewContext.java b/src/main/java/rs117/hd/renderer/zone/WorldViewContext.java
+index c0202c7e0..e404280a0 100644
+--- a/src/main/java/rs117/hd/renderer/zone/WorldViewContext.java
++++ b/src/main/java/rs117/hd/renderer/zone/WorldViewContext.java
+@@ -80,15 +80,10 @@ public class WorldViewContext {
+ 	private final Comparator<Zone> alphaSortComparator = Comparator.comparingInt((Zone z) -> z.dist).reversed();
+ 	private final List<Zone> alphaZones = new ArrayList<>();
+ 
+-<<<<<<< HEAD
+-	CommandBuffer vaoSceneCmd;
++	public CommandBuffer vaoSceneCmd;
+ 	CommandBuffer vaoDepthCmd;
+ 	CommandBuffer vaoPlayerDepthCmd;
+-	CommandBuffer vaoDirectionalCmd;
+-=======
+-	public CommandBuffer vaoSceneCmd;
+ 	public CommandBuffer vaoDirectionalCmd;
+->>>>>>> origin/PositionalShadows3.0
+ 	final DynamicModelVAO[][] dynamicModelVaos = new DynamicModelVAO[FRAMES_IN_FLIGHT][VAO_COUNT];
+ 
+ 	public long loadTime;
+diff --git a/src/main/java/rs117/hd/renderer/zone/Zone.java b/src/main/java/rs117/hd/renderer/zone/Zone.java
+index 24c7633cb..b35ed25c6 100644
+--- a/src/main/java/rs117/hd/renderer/zone/Zone.java
++++ b/src/main/java/rs117/hd/renderer/zone/Zone.java
+@@ -346,14 +346,9 @@ public class Zone implements Destructible {
+ 		copyTo(glDrawLength, drawEnd, 0, drawIdx);
+ 	}
+ 
+-<<<<<<< HEAD
+-	void renderOpaque(@Nullable CommandBuffer cmd, WorldViewContext ctx, boolean roofShadows) {
++	public void renderOpaque(CommandBuffer cmd, int currentLevel, int minLevel, int maxLevel, Set<Integer> hiddenRoofIds) {
+ 		if(cmd != null)
+ 			drawIdx = 0;
+-=======
+-	public void renderOpaque(CommandBuffer cmd, int currentLevel, int minLevel, int maxLevel, Set<Integer> hiddenRoofIds) {
+-		drawIdx = 0;
+->>>>>>> origin/PositionalShadows3.0
+ 
+ 		for (int level = minLevel; level <= maxLevel; ++level) {
+ 			int[] rids = this.rids[level];
+@@ -404,10 +399,6 @@ public class Zone implements Destructible {
+ 		flush(cmd);
+ 	}
+ 
+-<<<<<<< HEAD
+-	void appendOpaqueLevel(int level) {
+-		pushRange(level > 0 ? this.levelOffsets[level - 1] : 0, this.levelOffsets[level]);
+-=======
+ 	public void renderOpaque(CommandBuffer cmd, WorldViewContext ctx, boolean roofShadows) {
+ 		int currentLevel = ctx.level;
+ 		int maxLevel = ctx.maxLevel;
+@@ -419,7 +410,10 @@ public class Zone implements Destructible {
+ 		}
+ 
+ 		renderOpaque(cmd, currentLevel, ctx.minLevel, maxLevel, hiddenRoofIds);
+->>>>>>> origin/PositionalShadows3.0
++	}
++
++	void appendOpaqueLevel(int level) {
++		pushRange(level > 0 ? this.levelOffsets[level - 1] : 0, this.levelOffsets[level]);
+ 	}
+ 
+ 	void renderOpaqueLevel(CommandBuffer cmd, int level) {
+diff --git a/src/main/java/rs117/hd/renderer/zone/ZoneRenderer.java b/src/main/java/rs117/hd/renderer/zone/ZoneRenderer.java
+index 9e36a60a4..0c90e56d4 100644
+--- a/src/main/java/rs117/hd/renderer/zone/ZoneRenderer.java
++++ b/src/main/java/rs117/hd/renderer/zone/ZoneRenderer.java
+@@ -43,11 +43,8 @@ import rs117.hd.HdPluginConfig;
+ import rs117.hd.config.ColorFilter;
+ import rs117.hd.config.DynamicLights;
+ import rs117.hd.config.ShadowMode;
+-<<<<<<< HEAD
+ import rs117.hd.config.SsaoMode;
+-=======
+ import rs117.hd.opengl.shader.DepthShaderProgram;
+->>>>>>> origin/PositionalShadows3.0
+ import rs117.hd.opengl.shader.SceneShaderProgram;
+ import rs117.hd.opengl.shader.ShaderException;
+ import rs117.hd.opengl.shader.ShaderIncludes;
+@@ -209,12 +206,9 @@ public class ZoneRenderer implements Renderer {
+ 	public final CommandBuffer detailedDirectionalCmd = new CommandBuffer("DetailedDirectional");
+ 	public final CommandBuffer terrainShadowCmd = new CommandBuffer("TerrainShadow");
+ 
+-<<<<<<< HEAD
+-=======
+ 	private final float[] lightPosition = new float[4];
+ 	private final float[] lightColor = new float[3];
+ 
+->>>>>>> origin/PositionalShadows3.0
+ 	public GLBuffer indirectDrawCmds;
+ 	public static GpuIntBuffer indirectDrawCmdsStaging;
+ 
+@@ -1500,12 +1494,10 @@ public class ZoneRenderer implements Renderer {
+ 					ctx.drawAll(VAO_PLAYER, ctx.vaoSceneCmd);
+ 					ctx.vaoSceneCmd.ColorMask(true, true, true, true);
+ 
+-<<<<<<< HEAD
++					shadowRenderer.buildContextDraws(ctx);
++
+ 					ctx.vaoSceneCmd.DepthFunc(GL_GEQUAL);
+ 					ctx.vaoSceneCmd.DepthMask(false);
+-=======
+-					shadowRenderer.buildContextDraws(ctx);
+->>>>>>> origin/PositionalShadows3.0
+ 
+ 					for (int zx = 0; zx < ctx.sizeX; ++zx)
+ 						for (int zz = 0; zz < ctx.sizeZ; ++zz)
+@@ -1594,16 +1586,12 @@ public class ZoneRenderer implements Renderer {
+ 
+ 			frameTimer.begin(Timer.DRAW_SUBMIT);
+ 			if (shouldRenderScene) {
+-<<<<<<< HEAD
+-=======
+ 				shadowRenderer.renderShadows(renderState);
+ 
+ 				// TODO: This is needed due to PositionalShadowRenderer reusing the Directional Shadow Shader
+ 				plugin.uboGlobal.lightProjectionMatrix.set(directionalCamera.getViewProjMatrix());
+ 				plugin.uboGlobal.upload();
+ 
+-				tiledLightingPass();
+->>>>>>> origin/PositionalShadows3.0
+ 				directionalShadowPass();
+ 				depthPass();
+ 				tiledLightingPass();
