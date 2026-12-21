@@ -18,9 +18,10 @@ Automated integration builds for [`RuffledPlume/RLHD`](https://github.com/Ruffle
 
 The workflow merges the following branches (in order) on top of `117HD/RLHD` into `feature-dev-staging`:
 
-- [`RuffledPlume/RLHD:OIT`](https://github.com/RuffledPlume/RLHD/tree/OIT)
-- [`RuffledPlume/RLHD:EnviormentExpressions`](https://github.com/RuffledPlume/RLHD/tree/EnviormentExpressions)
-- [`RuffledPlume/RLHD:DitherGeomNearPlane`](https://github.com/RuffledPlume/RLHD/tree/DitherGeomNearPlane)
+- [`RuffledPlume/RLHD:OIT`](https://github.com/RuffledPlume/RLHD/tree/OIT) — merged into staging
+- [`RuffledPlume/RLHD:EnviormentExpressions`](https://github.com/RuffledPlume/RLHD/tree/EnviormentExpressions) — merged into staging
+- [`RuffledPlume/RLHD:PositionalShadows3.0`](https://github.com/RuffledPlume/RLHD/tree/PositionalShadows3.0) — merged into staging
+- [`RuffledPlume/RLHD:ExpressionParserAllocations`](https://github.com/RuffledPlume/RLHD/tree/ExpressionParserAllocations) — merged into staging
 
 ## How it works
 
@@ -30,4 +31,4 @@ The workflow merges the following branches (in order) on top of `117HD/RLHD` int
 - Resolved conflicts are harvested into `patches/` and reused by future builds.
 - After the staging build is clean, `feature-dev` is manually rebased onto `feature-dev-staging`.
 
-_This README is updated by the rebuild workflow._
+_This README is generated from `branches.txt` during rebuilds._
