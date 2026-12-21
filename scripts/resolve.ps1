@@ -51,6 +51,10 @@ try {
       Write-Host "fix/$Key already exists, continuing on it"
       Invoke-Git checkout "fix/$Key"
     } else {
+      $dirty = (& git status --porcelain --untracked-files=no)
+      if ($LASTEXITCODE -eq 0 -and $dirty) {
+        throw 'Working tree has local changes. Commit or stash them before running this script.'
+      }
       Invoke-Git fetch origin
       if ($Remote -ne 'origin') {
         if (-not (Test-Git remote get-url $Remote)) { Invoke-Git remote add $Remote $Url }
@@ -58,10 +62,14 @@ try {
       }
       Invoke-Git checkout -b "fix/$Key" "origin/conflicts/$Key"
       & git merge --no-ff $Ref        # conflicts are expected here
+      $mergeFailed = ($LASTEXITCODE -ne 0)
       # Pick up any rerere auto-resolutions before falling back to manual tools.
       & git rerere 2>&1 | Out-Null
       $remaining = @(& git diff --name-only --diff-filter=U | Where-Object { $_ })
       if ($MergeTool -and $remaining.Count -gt 0) { & git -c mergetool.keepBackup=false mergetool }
+      if ($mergeFailed -and -not (Test-Git rev-parse -q --verify MERGE_HEAD)) {
+        throw 'Merge failed (no conflict state to resolve). Fix the issue above and run again.'
+      }
     }
   }
 

@@ -27,17 +27,28 @@ if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
     echo "fix/$KEY already exists, continuing on it"
     git checkout "fix/$KEY"
   else
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+      echo "Working tree has local changes. Commit or stash them before running this script." >&2
+      exit 1
+    fi
     git fetch origin
     if [ "$REMOTE" != origin ]; then
       git remote get-url "$REMOTE" >/dev/null 2>&1 || git remote add "$REMOTE" "$URL"
       git fetch "$REMOTE" "+refs/heads/$BRANCH:refs/remotes/$REMOTE/$BRANCH"
     fi
     git checkout -b "fix/$KEY" "origin/conflicts/$KEY"
-    git merge --no-ff "$REF" || true
-    # Pick up any rerere auto-resolutions before falling back to manual tools.
-    git rerere >/dev/null 2>&1 || true
-    if [ "${MERGETOOL:-0}" = 1 ] && git diff --name-only --diff-filter=U | grep -q .; then
-      git -c mergetool.keepBackup=false mergetool || true
+    if git merge --no-ff "$REF"; then
+      : # clean merge
+    else
+      # Pick up any rerere auto-resolutions before falling back to manual tools.
+      git rerere >/dev/null 2>&1 || true
+      if [ "${MERGETOOL:-0}" = 1 ] && git diff --name-only --diff-filter=U | grep -q .; then
+        git -c mergetool.keepBackup=false mergetool || true
+      fi
+      if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+        echo "Merge failed (no conflict state to resolve). Fix the issue above and run again." >&2
+        exit 1
+      fi
     fi
   fi
 fi

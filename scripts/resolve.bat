@@ -34,6 +34,11 @@ git config rerere.autoupdate true >nul 2>nul
 git rev-parse -q --verify MERGE_HEAD >nul 2>nul && goto resolve
 git rev-parse -q --verify refs/heads/fix/%KEY% >nul 2>nul && goto existing
 
+for /f "delims=" %%L in ('git status --porcelain --untracked-files=no') do (
+  echo Working tree has local changes. Commit or stash them before running this script.
+  exit /b 1
+)
+
 git fetch origin || goto fail
 if "%REMOTE%"=="origin" goto fetched
 git remote get-url %REMOTE% >nul 2>nul || git remote add %REMOTE% "%URL%"
@@ -41,7 +46,9 @@ git fetch %REMOTE% "+refs/heads/%BRANCH%:refs/remotes/%REMOTE%/%BRANCH%" || goto
 :fetched
 git checkout -b fix/%KEY% origin/conflicts/%KEY% || goto fail
 git merge --no-ff %REF%
-rem Pick up any rerere auto-resolutions before falling back to manual tools.
+if not errorlevel 1 goto resolve
+git rev-parse -q --verify MERGE_HEAD >nul 2>nul || goto mergefail
+rem Merge conflict: try rerere auto-resolution before manual tools.
 git rerere >nul 2>nul
 git diff --name-only --diff-filter=U | findstr . >nul || goto resolve
 if "%MERGETOOL%"=="1" git -c mergetool.keepBackup=false mergetool
@@ -96,6 +103,10 @@ exit /b 1
 :usage
 echo Not meant to be run directly. Run the command printed by the workflow
 echo (job summary, or the CONFLICT BASE commit on the conflicts/ branch).
+exit /b 1
+
+:mergefail
+echo Merge failed (no conflict state to resolve). Fix the issue above and run again.
 exit /b 1
 
 :fail
