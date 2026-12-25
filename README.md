@@ -19,7 +19,7 @@ Automated integration builds for [`RuffledPlume/RLHD`](https://github.com/Ruffle
 The workflow merges the following branches (in order) on top of `117HD/RLHD` into `feature-dev-staging`:
 
 - [`RuffledPlume/RLHD:OIT`](https://github.com/RuffledPlume/RLHD/tree/OIT) — merged into staging
-- [`RuffledPlume/RLHD:EnviormentExpressions`](https://github.com/RuffledPlume/RLHD/tree/EnviormentExpressions) — merged into staging
+- [`RuffledPlume/RLHD:EnviormentExpressions`](https://github.com/RuffledPlume/RLHD/tree/EnviormentExpressions) — conflict / needs resolution
 - [`RuffledPlume/RLHD:PositionalShadows3.0`](https://github.com/RuffledPlume/RLHD/tree/PositionalShadows3.0) — merged into staging
 - [`RuffledPlume/RLHD:ExpressionParserAllocations`](https://github.com/RuffledPlume/RLHD/tree/ExpressionParserAllocations) — merged into staging
 
